@@ -2,10 +2,10 @@
 are computed from. Only both-sexes values are read, and joining ``country``
 keeps out the regional and world aggregates, which are not in that table."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.domain import IndicatorInfo, Sex, YearValue
+from app.domain import CountryMean, IndicatorInfo, Sex, YearValue
 from app.models import Country, Indicator, Observation
 
 
@@ -50,6 +50,44 @@ class AnalysisRepository:
                 country_iso3=row.iso3,
                 country_name=row.name,
                 year=row.year,
+                value=float(row.value),
+            )
+            for row in self._session.execute(statement)
+        ]
+
+    def country_means(
+        self,
+        indicator_codes: tuple[str, ...],
+        first_year: int,
+        last_year: int,
+        sex: Sex = Sex.BTSX,
+    ) -> list[CountryMean]:
+        """The mean of each indicator per country over the years, computed in
+        PostgreSQL; a country without any value of an indicator in those years
+        has no row for it. Ordered by country name, then indicator code."""
+        statement = (
+            select(
+                Country.iso3,
+                Country.name,
+                Indicator.code,
+                func.avg(Observation.value).label("value"),
+            )
+            .join(Observation, Observation.country_iso3 == Country.iso3)
+            .join(Indicator, Observation.indicator_id == Indicator.indicator_id)
+            .where(
+                Indicator.code.in_(indicator_codes),
+                Observation.year.between(first_year, last_year),
+                Observation.sex == sex.value,
+                Observation.value.is_not(None),
+            )
+            .group_by(Country.iso3, Country.name, Indicator.code)
+            .order_by(Country.name, Indicator.code)
+        )
+        return [
+            CountryMean(
+                country_iso3=row.iso3,
+                country_name=row.name,
+                indicator_code=row.code,
                 value=float(row.value),
             )
             for row in self._session.execute(statement)

@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from app.domain import IndicatorInfo, YearValue
+from app.domain import CountryMean, IndicatorInfo, YearValue
 from app.repositories.analysis_repository import AnalysisRepository
 from tests.conftest import TB_INCIDENCE, TB_TREATMENT_SUCCESS
 
@@ -35,3 +35,22 @@ def test_yearly_values_keep_to_the_years_countries_and_indicator(seeded: Session
     ]
     # Kenya's only treatment success value is NULL: no row.
     assert repository.yearly_values(TB_TREATMENT_SUCCESS, ("KEN",), 2000, 2023) == []
+
+
+def test_country_means_average_both_sexes_over_the_years(seeded: Session) -> None:
+    means = AnalysisRepository(seeded).country_means(
+        (TB_INCIDENCE, TB_TREATMENT_SUCCESS), 2000, 2023
+    )
+    # Romania: (105 + 65) / 2 both-sexes values; Kenya's NULL value gives no row.
+    assert means == [
+        CountryMean("FRA", "France", TB_INCIDENCE, 7.6),
+        CountryMean("FRA", "France", TB_TREATMENT_SUCCESS, 70.0),
+        CountryMean("KEN", "Kenya", TB_INCIDENCE, 259.0),
+        CountryMean("ROU", "Romania", TB_INCIDENCE, 85.0),
+        CountryMean("ROU", "Romania", TB_TREATMENT_SUCCESS, 84.0),
+    ]
+
+
+def test_country_means_keep_to_the_years(seeded: Session) -> None:
+    means = AnalysisRepository(seeded).country_means((TB_INCIDENCE,), 2000, 2004)
+    assert means == []

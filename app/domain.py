@@ -1,6 +1,7 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, StrEnum
 
 
 class Sex(str, Enum):
@@ -151,3 +152,65 @@ class BinaryMetrics:
     precision: float | None
     npv: float | None
     accuracy: float | None
+
+
+@dataclass(frozen=True)
+class CountryMean:
+    """The mean of one indicator for one country over a range of years."""
+    country_iso3: str
+    country_name: str
+    indicator_code: str
+    value: float
+
+
+class Validation(StrEnum):
+    """How a classifier is evaluated."""
+    HOLDOUT = "holdout"  # one train/test split
+    LOO = "loo"  # leave-one-out
+
+
+class ImputerStrategy(StrEnum):
+    """What fills in a missing feature: the median or the mean of the
+    training countries."""
+    MEDIAN = "median"
+    MEAN = "mean"
+
+
+@dataclass(frozen=True)
+class ClassificationRequest:
+    """The settings of one evaluation: the algorithm and its parameters, the
+    data (features, threshold of the target) and the validation. No defaults
+    here: the REST body fills them in from the classification service."""
+    algorithm: str
+    parameters: Mapping[str, ParameterValue]
+    feature_codes: tuple[str, ...]
+    # The fall of TB incidence, in % of its start value, from which a country
+    # counts as positive (30 = fell by at least 30%).
+    threshold: float
+    scale: bool
+    imputer_strategy: ImputerStrategy
+    validation: Validation
+    test_size: float  # hold-out only
+    random_state: int
+    stratify: bool  # hold-out only
+
+
+@dataclass(frozen=True)
+class CountryPrediction:
+    country_iso3: str
+    country_name: str
+    actual: int
+    predicted: int
+
+
+@dataclass(frozen=True)
+class ClassificationResult:
+    algorithm: str
+    parameters: Mapping[str, ParameterValue]
+    validation: Validation
+    n_countries: int  # in the dataset
+    n_positive: int  # of them, how many fell by at least the threshold
+    n_evaluated: int  # predicted by the validation (the test set for hold-out)
+    metrics: BinaryMetrics
+    predictions: tuple[CountryPrediction, ...]
+    duration_ms: int
