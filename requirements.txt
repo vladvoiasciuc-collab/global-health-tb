@@ -13,3 +13,4 @@ httpx
 scipy
 statsmodels
 plotly
+scikit-learn

@@ -130,3 +130,24 @@ class Trends:
     trends: tuple[CountryTrend, ...]
     # ISO3 codes of the chosen countries with too few years for a line.
     skipped: tuple[str, ...]
+
+
+# --- lab 5: machine learning ---------------------------------------------------
+
+# A value of an algorithm parameter, e.g. k = 5 or kernel = "rbf".
+ParameterValue = int | float | str
+
+
+@dataclass(frozen=True)
+class BinaryMetrics:
+    """The confusion matrix and its ratios; None where a ratio would divide
+    by zero (e.g. precision when nothing is predicted positive)."""
+    tp: int
+    tn: int
+    fp: int
+    fn: int
+    sensitivity: float | None
+    specificity: float | None
+    precision: float | None
+    npv: float | None
+    accuracy: float | None
