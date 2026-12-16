@@ -12,7 +12,7 @@ orange and gray style. No Lab 4 code was written by hand without the assistant.
 
 - Tool and model: Grok Bot (model: not disclosed)
 - Date: 2026-12-16
-- Prompt: "asta este lab 4" ("this is lab 4"), sent together with the lab PDF
+- Prompt: this is lab 4, sent me the list of the tasks that need to be done, and how would u aproach and do them, sent together with the lab PDF
   `Lab 4 - CSP in Global Health.pdf` (15 pages).
 - Result: the assistant read the PDF, compared it with `main` (Lab 3, `ac53b15`) and with the
   reference implementation, and made these commits on the branch `lab4`:
