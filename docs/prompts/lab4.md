@@ -55,7 +55,7 @@ orange and gray style. No Lab 4 code was written by hand without the assistant.
 
 - Tool and model: Grok Bot (model: not disclosed)
 - Date: 2026-12-16
-- Prompt: "pai fa-le tu si pe alea" ("then do those too"), meaning fill in the TODO sections
+- Prompt: "then do those too", meaning fill in the TODO sections
   for Task 4.1, Task 4.2 and Task 4.4 in `docs/lab4_results.md`.
 - Result: the statements of these three tasks are not in the lab PDF, so the sections follow the
   description in the deliverables list and the lab objectives. The assistant sent the API
