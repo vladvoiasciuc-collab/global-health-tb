@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain import IndicatorInfo, PeriodAverage, PeriodAverageQuery, Sex
+from app.errors import InvalidQueryError, UnknownIndicatorError
 from app.repositories.period_average_repository import PeriodAverageRepository
 
 # The years this project covers.
@@ -21,14 +22,6 @@ AVERAGE_PRECISION = Decimal("0.01")
 # Only both-sexes values are averaged, so a male and a female value never
 # count as two observations of the same year.
 AVERAGED_SEX = Sex.BTSX
-
-
-class UnknownIndicatorError(LookupError):
-    """No indicator has the requested code."""
-
-
-class InvalidQueryError(ValueError):
-    """The query cannot be answered as asked (e.g. the years are reversed)."""
 
 
 @dataclass(frozen=True)

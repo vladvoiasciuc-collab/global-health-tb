@@ -10,3 +10,5 @@ pycountry
 jupyter
 pytest
 httpx
+scipy
+statsmodels

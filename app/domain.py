@@ -75,3 +75,58 @@ class PeriodAverage:
     period_start: int
     average: Decimal
     observation_count: int
+
+
+# --- lab 5: analyses ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class YearValue:
+    """One country's value of one indicator in one year."""
+    country_iso3: str
+    country_name: str
+    year: int
+    value: float
+
+
+@dataclass(frozen=True)
+class TrendQuery:
+    """Which yearly values to fit: one indicator, some countries, a year range."""
+    indicator_code: str
+    country_iso3s: tuple[str, ...]
+    first_year: int
+    last_year: int
+
+
+@dataclass(frozen=True)
+class SlopeEstimate:
+    """A regression slope with its 95% confidence interval and the p-value of
+    the test 'the slope is 0'."""
+    value: float
+    ci_low: float
+    ci_high: float
+    p_value: float
+
+
+@dataclass(frozen=True)
+class CountryTrend:
+    """The OLS line value = intercept + slope x year of one country."""
+    country_iso3: str
+    country_name: str
+    n: int  # years with a value
+    first_year: int
+    last_year: int
+    slope: SlopeEstimate  # change per year, in the indicator's unit
+    intercept: float
+    r_squared: float  # share of the yearly variation the line explains
+    points: tuple[YearValue, ...]
+
+
+@dataclass(frozen=True)
+class Trends:
+    indicator: IndicatorInfo
+    first_year: int
+    last_year: int
+    trends: tuple[CountryTrend, ...]
+    # ISO3 codes of the chosen countries with too few years for a line.
+    skipped: tuple[str, ...]
