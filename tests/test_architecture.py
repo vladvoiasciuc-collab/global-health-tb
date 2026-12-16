@@ -16,6 +16,10 @@ Lab 4 adds the browser code in app/static/js/, organised in layers too:
 api-client.js (data access, the only fetch), period-averages-model.js (no DOM,
 no fetch), period-averages-view.js (DOM only, never innerHTML) and
 period-averages-page.js (controller). Those rules are checked on the source text.
+
+Lab 5 adds app/ml/ (algorithms, pipeline, metrics: scikit-learn, no HTTP, no
+SQL) used by the services, and the same three browser layers for the analysis
+and the classification pages.
 """
 
 from __future__ import annotations
@@ -177,6 +181,20 @@ def test_current_layer_imports_match_the_expected_layout():
         "templates/period_averages.html",
         "dependencies.py",
         "main.py",
+        "errors.py",
+        "ml/algorithms.py",
+        "ml/metrics.py",
+        "repositories/analysis_repository.py",
+        "services/analysis_service.py",
+        "services/classification_service.py",
+        "controllers/analysis_page_controller.py",
+        "controllers/classification_page_controller.py",
+        "controllers/api/analysis_api.py",
+        "controllers/api/ml_api.py",
+        "controllers/api/figures.py",
+        "controllers/api/errors.py",
+        "templates/analysis.html",
+        "templates/classification.html",
     ],
 )
 def test_layered_modules_are_present(relpath: str):
@@ -243,3 +261,53 @@ def test_js_page_controller_connects_the_other_modules():
         "./period-averages-model.js",
         "./period-averages-view.js",
     }
+
+
+# --- lab 5: machine learning and the analysis pages ------------------------------
+
+
+def test_ml_imports_no_web_database_or_upper_layer():
+    problems = _violations(
+        _python_files("ml"),
+        (
+            "app.controllers",
+            "app.services",
+            "app.repositories",
+            "app.dependencies",
+            "app.main",
+            "app.models",
+            "app.database",
+            "fastapi",
+            "sqlalchemy",
+        ),
+    )
+    assert problems == []
+
+
+def test_errors_module_depends_on_nothing():
+    assert not any(name.startswith("app.") for name in imported_modules(APP_ROOT / "errors.py"))
+    assert "fastapi" not in imported_modules(APP_ROOT / "errors.py")
+
+
+def test_composition_root_wires_the_lab5_layers():
+    composition_root = imported_modules(APP_ROOT / "dependencies.py")
+    assert "app.repositories.analysis_repository" in composition_root
+    assert "app.services.analysis_service" in composition_root
+    assert "app.services.classification_service" in composition_root
+
+
+def test_lab5_page_controllers_need_no_service_instance_or_database():
+    for name in ("analysis_page_controller.py", "classification_page_controller.py"):
+        imports = imported_modules(APP_ROOT / "controllers" / name)
+        assert "app.dependencies" not in imports, name
+        assert not any(module.startswith("app.repositories") for module in imports), name
+
+
+@pytest.mark.parametrize("page", ["analysis", "classification"])
+def test_lab5_js_layers(page: str):
+    model, view, controller = f"{page}-model.js", f"{page}-view.js", f"{page}-page.js"
+    assert "document." not in _js(model) and "window." not in _js(model)
+    assert _js_imports(model) == set()
+    assert ".innerHTML" not in _js(view) and "insertAdjacentHTML" not in _js(view)
+    assert _js_imports(view) == set()
+    assert _js_imports(controller) == {"./api-client.js", f"./{model}", f"./{view}"}
