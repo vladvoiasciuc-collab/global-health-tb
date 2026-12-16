@@ -50,3 +50,31 @@ orange and gray style. No Lab 4 code was written by hand without the assistant.
   - The y-axis title does not repeat the unit when the indicator name already contains it.
   - The test data uses this project's TB indicators.
   - Vlad's own review, corrections or rejections: TODO, fill in after reviewing the branch.
+
+## Prompt 2 – Task 4.1, Task 4.2 and Task 4.4 in the results document
+
+- Tool and model: Grok Bot (model: not disclosed)
+- Date: 2026-12-16
+- Prompt: "pai fa-le tu si pe alea" ("then do those too"), meaning fill in the TODO sections
+  for Task 4.1, Task 4.2 and Task 4.4 in `docs/lab4_results.md`.
+- Result: the statements of these three tasks are not in the lab PDF, so the sections follow the
+  description in the deliverables list and the lab objectives. The assistant sent the API
+  requests again with `curl`, took real Chrome DevTools screenshots and wrote the sections, in
+  three commits:
+  - `bb35bd8` Lab 4: Task 4.1 requests, answers and explanations (docs). Adds the requests,
+    the real status codes and JSON answers of the four endpoints, and explanations of
+    resources and URIs, path and query parameters, the repeated `country` parameter, the
+    defaults, the status codes 200/404/422 and the DTOs.
+  - `b42b6f1` Lab 4: Task 4.2 DevTools screenshots and CSR comparison (docs). Adds
+    `docs/img/lab4_task42_network.png` (the DevTools Network tab after loading
+    `/period-averages` and after changing a filter) and `docs/img/lab4_task42_response.png`
+    (the Response tab of one JSON answer), with a description of what the Network tab shows
+    and the comparison of client-side and server-side rendering.
+  - `df527ba` Lab 4: Task 4.4 explanation of the client-side layers (docs). Adds an
+    explanation of the browser layers (`api-client.js`, model, view, page controller), how a
+    filter change flows through them and why `AbortController` is used, marked as an
+    interpretation because the task statement is unknown.
+  - The prompts commit that adds this section.
+  The TODO placeholders and the old note were removed; a short note says that the task
+  statements were not in the PDF.
+- Your changes: Vlad's own review, corrections or rejections: TODO, fill in after reviewing.
