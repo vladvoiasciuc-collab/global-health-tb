@@ -15,7 +15,12 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.controllers import observation_controller, period_average_page_controller
-from app.controllers.api import API_DOCS_URL, period_average_api, reference_data_api
+from app.controllers.api import (
+    API_DOCS_URL,
+    analysis_api,
+    period_average_api,
+    reference_data_api,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -34,6 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(period_average_page_controller.router)
     app.include_router(reference_data_api.router)
     app.include_router(period_average_api.router)
+    app.include_router(analysis_api.router)
     return app
 
 

@@ -7,10 +7,11 @@ Only from_domain() / from_option() change. Averages are sent as JSON numbers
 """
 
 from decimal import Decimal
+from typing import Annotated, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.domain import IndicatorInfo, Option
+from app.domain import CountryTrend, IndicatorInfo, Option, SlopeEstimate, Trends
 from app.services.period_average_service import CountrySeries, Period, PeriodAverageReport
 
 
@@ -77,6 +78,70 @@ class PeriodAveragesResponse(BaseModel):
             indicator=IndicatorDetailResponse.from_domain(report.indicator),
             periods=[PeriodResponse.from_domain(p) for p in report.periods],
             series=[CountrySeriesResponse.from_domain(s) for s in report.series],
+        )
+
+
+# --- lab 5: analyses ----------------------------------------------------------
+
+# A Plotly figure ({"data": [...], "layout": {...}}), drawn as it is by
+# plotly.js; OpenAPI documents it only as an object.
+PlotlyFigure = Annotated[dict[str, Any], Field(description="Plotly figure")]
+
+
+class SlopeResponse(BaseModel):
+    value: float
+    ci_low: float  # 95% confidence interval
+    ci_high: float
+    p_value: float
+
+    @classmethod
+    def from_domain(cls, slope: SlopeEstimate) -> "SlopeResponse":
+        return cls(
+            value=slope.value, ci_low=slope.ci_low, ci_high=slope.ci_high, p_value=slope.p_value
+        )
+
+
+class CountryTrendResponse(BaseModel):
+    country_iso3: str
+    country_name: str
+    n: int  # years with a value
+    first_year: int
+    last_year: int
+    slope: SlopeResponse  # the change per year
+    intercept: float
+    r_squared: float
+
+    @classmethod
+    def from_domain(cls, trend: CountryTrend) -> "CountryTrendResponse":
+        return cls(
+            country_iso3=trend.country_iso3,
+            country_name=trend.country_name,
+            n=trend.n,
+            first_year=trend.first_year,
+            last_year=trend.last_year,
+            slope=SlopeResponse.from_domain(trend.slope),
+            intercept=trend.intercept,
+            r_squared=trend.r_squared,
+        )
+
+
+class TrendsResponse(BaseModel):
+    indicator: IndicatorDetailResponse
+    first_year: int
+    last_year: int
+    trends: list[CountryTrendResponse]
+    skipped: list[str]
+    figure: PlotlyFigure
+
+    @classmethod
+    def from_domain(cls, trends: Trends, figure: dict[str, Any]) -> "TrendsResponse":
+        return cls(
+            indicator=IndicatorDetailResponse.from_domain(trends.indicator),
+            first_year=trends.first_year,
+            last_year=trends.last_year,
+            trends=[CountryTrendResponse.from_domain(trend) for trend in trends.trends],
+            skipped=list(trends.skipped),
+            figure=figure,
         )
 
 
