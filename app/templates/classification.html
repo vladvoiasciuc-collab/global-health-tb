@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Classification · Global Health Data Platform{% endblock %}
+
+{% block head %}
+<style>
+    #classification .intro { font-size: 13px; color: #555; margin: 0 0 15px 0; line-height: 1.5; }
+    #classification h2 {
+        font-size: 16px;
+        color: #555;
+        margin: 20px 0 10px 0;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 4px;
+    }
+    #classification h3 { font-size: 14px; color: #e67e22; margin: 18px 0 8px 0; }
+    #classification fieldset { border: 1px solid #ddd; margin: 0 0 12px 0; padding: 8px 12px; }
+    #classification legend { font-size: 12px; font-weight: bold; color: #e67e22; padding: 0 4px; }
+    #classification #algorithm { width: 260px; }
+    #classification #parameters label { max-width: 220px; }
+    #classification .help { font-weight: normal; color: #777; margin-top: 3px; font-size: 11px; }
+    #classification .checks { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+    #classification .checks li { padding: 2px 0; }
+    #classification label.inline { flex-direction: row; align-items: center; gap: 6px; font-weight: normal; }
+    #classification #classification-status { font-size: 13px; color: #555; min-height: 1.2em; margin: 10px 0; }
+    #classification #classification-status.error { color: #a93226; font-weight: bold; }
+    #classification .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #classification .good { color: #1e8449; font-weight: bold; }
+    #classification .bad { color: #a93226; font-weight: bold; }
+    #classification .result-grid { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+    #classification #confusion-matrix { width: auto; min-width: 380px; }
+    #classification #confusion-matrix tbody th { background: #f4f4f4; color: #333; border: 1px solid #ddd; font-weight: normal; }
+    #classification #metrics-table { width: auto; flex: 1; min-width: 420px; }
+    #classification #result-summary { font-weight: bold; font-size: 13px; color: #333; }
+    #classification #result-explanations { font-size: 13px; line-height: 1.5; padding-left: 20px; }
+    #classification details { font-size: 13px; margin: 10px 0; }
+    #classification details summary { cursor: pointer; color: #e67e22; }
+    #classification .predictions-box { max-height: 20rem; overflow-y: auto; margin-top: 6px; }
+    #classification .figure-box { border: 1px solid #ddd; margin: 15px 0; min-height: 380px; }
+    #classification .explain { font-size: 13px; line-height: 1.5; }
+    #classification .explain dt { font-weight: bold; color: #555; margin-top: 6px; }
+    #classification .explain dd { margin: 0 0 0 18px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section id="classification">
+    <h1>Classification</h1>
+    <p class="intro">
+        <strong>Question:</strong> from what a country looked like in {{ start_period }}, can we tell
+        whether its TB incidence fell by at least {{ threshold|int }}% by {{ end_period }}?
+        One row is one country. The <strong>target</strong> is 1 when
+        (mean {{ end_period }} − mean {{ start_period }}) / mean {{ start_period }} ≤ −threshold.
+        The <strong>features</strong> are averaged over {{ start_period }} only, so nothing from the
+        future leaks in; start TB incidence is not a feature, because the target is computed from it.
+        Missing features are filled in by the imputer inside the pipeline, after the split.
+        The algorithms and their parameters come from the <a href="{{ api_docs_url }}">REST API</a>.
+    </p>
+
+    <form id="classification-form" class="controls">
+        <fieldset>
+            <legend>Algorithm</legend>
+            <div class="filters">
+                <label>Algorithm <select id="algorithm"></select></label>
+            </div>
+            <div id="parameters" class="filters"></div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Validation</legend>
+            <div class="filters">
+                <label>Method
+                    <select id="validation">
+                        <option value="holdout" selected>hold-out (one train/test split)</option>
+                        <option value="loo">leave-one-out (every country once)</option>
+                    </select>
+                </label>
+                <span id="holdout-settings" class="filters">
+                    <label>Test size
+                        <input id="test-size" type="number" min="{{ min_test_size }}" max="{{ max_test_size }}" step="0.05" value="{{ test_size }}">
+                    </label>
+                    <label>Random state
+                        <input id="random-state" type="number" step="1" value="{{ random_state }}">
+                    </label>
+                    <label class="inline"><input id="stratify" type="checkbox" checked> stratify the split</label>
+                </span>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Data</legend>
+            <div class="filters">
+                <label>Threshold: fall of TB incidence (%)
+                    <input id="threshold" type="number" min="{{ min_threshold|int }}" max="{{ max_threshold|int }}" step="1" value="{{ threshold|int }}">
+                </label>
+                <label>Missing features filled with
+                    <select id="imputer">
+                        <option value="median" selected>median of the training countries</option>
+                        <option value="mean">mean of the training countries</option>
+                    </select>
+                </label>
+                <label class="inline"><input id="scale" type="checkbox" checked> scale the features (StandardScaler)</label>
+            </div>
+            <ul id="features" class="checks">
+                {% for code, label in features.items() %}
+                <li><label><input type="checkbox" value="{{ code }}" checked> {{ label }} <small>({{ code }}, mean {{ start_period }})</small></label></li>
+                {% endfor %}
+            </ul>
+        </fieldset>
+
+        <button type="submit">Run the evaluation</button>
+    </form>
+
+    <p id="classification-status" role="status" aria-live="polite">Loading…</p>
+
+    <div id="classification-result" hidden>
+        <h2>Result</h2>
+        <p id="result-summary"></p>
+        <div class="result-grid">
+            <table id="confusion-matrix"></table>
+            <table id="metrics-table"></table>
+        </div>
+        <h3>What the result says</h3>
+        <ul id="result-explanations"></ul>
+        <details>
+            <summary>Prediction for each evaluated country</summary>
+            <div class="predictions-box"><table id="predictions-table"></table></div>
+        </details>
+        <h3>How to read the confusion matrix</h3>
+        <dl class="explain">
+            <dt>TP, FN, FP, TN</dt>
+            <dd>"Positive" means the country cut TB incidence by at least the threshold. TP: positive and
+                found; FN: positive but missed; FP: flagged but did not cut that much; TN: correctly left out.</dd>
+            <dt>Values from 0 to 1</dt>
+            <dd>Every metric is a share: 0.75 means 3 out of 4. "—" means the share cannot be computed,
+                for example the precision of a model that flags no country.</dd>
+            <dt>Hold-out or leave-one-out</dt>
+            <dd>Hold-out tests on one set of unseen countries, so with few countries the result depends on
+                which ones fell in the test set (change the random state to see it). Leave-one-out predicts
+                every country once, from all the others, and is steadier.</dd>
+            <dt>The baseline</dt>
+            <dd>The baseline always predicts the larger class. Its accuracy is the share of that class;
+                a model is only useful if it clearly beats it with the same validation.</dd>
+        </dl>
+    </div>
+
+    <div id="runs" hidden>
+        <h2>Runs of this visit</h2>
+        <p class="intro">Each run is kept until the page is reloaded. Untick a run to leave it out of the chart.</p>
+        <table id="runs-table"></table>
+        <div id="runs-chart" class="figure-box" role="img"
+             aria-label="Grouped bars of the metrics of each run; the same values are in the runs table"></div>
+    </div>
+</section>
+
+<script src="{{ plotly_js }}" charset="utf-8"></script>
+<script type="module" src="{{ url_for('static', path='js/classification-page.js') }}"></script>
+{% endblock %}

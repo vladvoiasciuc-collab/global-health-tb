@@ -1,5 +1,6 @@
 // Data access layer (client): the only module that talks to the REST API.
-// Each function issues one GET and resolves to the parsed JSON body.
+// Each function issues one request (GET, or POST for an evaluation) and
+// resolves to the parsed JSON body.
 
 const API_ROOT = "/api";
 
@@ -14,6 +15,18 @@ async function getJson(path, params = new URLSearchParams(), signal = undefined)
   const query = params.toString();
   const url = query ? `${API_ROOT}${path}?${query}` : `${API_ROOT}${path}`;
   const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorDetail(response));
+  }
+  return response.json();
+}
+
+async function postJson(path, body) {
+  const response = await fetch(`${API_ROOT}${path}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!response.ok) {
     throw new ApiError(response.status, await errorDetail(response));
   }
@@ -80,4 +93,14 @@ export function fetchTrends(query, signal) {
     params.append("country", iso3);
   }
   return getJson("/analysis/trends", params, signal);
+}
+
+/** The classification algorithms with the description of their parameters (lab 5). */
+export function fetchAlgorithms() {
+  return getJson("/ml/algorithms");
+}
+
+/** Runs one classification evaluation; ``request`` is the JSON body. */
+export function evaluateClassifier(request) {
+  return postJson("/ml/classification/evaluations", request);
 }
