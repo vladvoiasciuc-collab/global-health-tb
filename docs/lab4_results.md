@@ -260,7 +260,67 @@ In short:
 
 ## Task 4.4 – Explanation
 
-> **TODO (Task 4.4):** add the task statement and Vlad's explanation here.
+> **Interpretation.** The statement of Task 4.4 is not in the lab PDF. This section explains the
+> client-side architecture in layers and how a filter change flows through them, which matches
+> objective 5 of the lab ("Organize the browser code in layers too"). If Task 4.4 asks for
+> something else, this section has to be replaced.
+
+### The layers in the browser
+
+Like the server, the browser code is split into layers, each in its own module:
+
+| Layer | Module | Responsibility | Does not know |
+|---|---|---|---|
+| Data access | `api-client.js` | one function per endpoint (`fetchRegions`, `fetchCountries`, `fetchIndicators`, `fetchPeriodAverages`); the only `fetch()` in the code; turns an error answer into `ApiError` with the status and `detail` | the page, the DOM |
+| Model | `period-averages-model.js` | defaults (TB incidence, Europe & Central Asia, five countries, 2000–2023, 5-year periods), at most 8 countries, `ColorSlots`, `toTable()`, `toChart()`, `countriesWithoutData()` | `fetch`, the DOM |
+| View | `period-averages-view.js` | draws the drop-downs, the country list, the table, the Chart.js chart and the status line; sets text with `textContent` only | `fetch`, the rules of the page |
+| Page controller | `period-averages-page.js` | listens to the filters, keeps the current selection, calls the other three layers in order | the URLs of the API, the HTML details |
+
+The dependencies go in one direction: the page controller uses the data access, the model and
+the view; the other modules do not use the controller. `tests/test_architecture.py` and
+`tests/test_period_average_page_controller.py` check that only `api-client.js` calls `fetch`.
+
+Only `api-client.js` calls `fetch` so that the addresses and the JSON contract of the API are
+in one place. If an endpoint changes, only this module changes. It also builds the query string
+with `URLSearchParams` (so `&` and spaces are encoded) and handles errors in one way. The model
+can be reasoned about without a browser, because it only transforms data, and the view only
+draws what it is given.
+
+### How a filter change flows through the layers
+
+Example: the user changes **Period length** from 5 to 10 years.
+
+1. The `change` event of the drop-down reaches the listener that the page controller set up in
+   `listen()`.
+2. The controller calls `refresh()`. It cancels the previous request if one is still running
+   (`this.pendingRequest?.abort()`), reads the current values with `currentQuery()` (indicator,
+   selected countries, 2000, 2023, period length) and shows "Loading…" through the view.
+3. If no country is selected, no request is sent: the controller clears the results and the
+   view shows "Choose at least one country."
+4. Otherwise it creates a new `AbortController` and calls
+   `fetchPeriodAverages(query, request.signal)` from `api-client.js`, which sends
+   `GET /api/indicators/MDG_0000000020/period-averages?...&period_years=10&country=...`.
+5. The answer comes back as parsed JSON. The controller updates `ColorSlots` with the selected
+   countries, so countries that stay selected keep their color.
+6. `renderReport()` asks the model to shape the JSON: `toTable(report)` gives the columns and
+   rows, `toChart(report, colorSlots)` gives the labels, the lines and their colors.
+7. The view draws them with `renderTable()` and `renderChart()`. The controller then asks
+   `countriesWithoutData()` whether a selected country has no data and shows that in the status
+   line.
+
+Other filters follow the same path. Changing the indicator only calls `refresh()`. Ticking a
+country updates `selectedIso3s` first. Changing the region first loads the countries of that
+region (`fetchCountries`), keeps the ticked countries that belong to the new region, redraws
+the country list and then calls `refresh()`. If the API answers with an error, `api-client.js`
+throws `ApiError`, and the controller shows "Could not load the data: …" in the status line.
+
+### AbortController
+
+Requests are answered in the order the server finishes them, not necessarily in the order they
+were sent. If the user ticks two countries quickly, the answer for one country could arrive
+after the answer for two and overwrite it. Before sending a new request, `refresh()` therefore
+aborts the previous one; `fetch` then rejects with an `AbortError`, which the controller
+ignores. Only the answer to the latest filters is drawn.
 
 ---
 
