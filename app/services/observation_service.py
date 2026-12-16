@@ -64,3 +64,13 @@ class ObservationService:
                 Option(value="BTSX", label="Both sexes"),
             ],
         )
+
+    def list_countries(self, region: str | None = None) -> list[Option]:
+        """All countries, or only those in ``region``, sorted by name."""
+        return self._repository.list_countries(region)
+
+    def list_indicators(self) -> list[Option]:
+        return self._repository.list_indicators()
+
+    def list_regions(self) -> list[Option]:
+        return self._repository.list_regions()

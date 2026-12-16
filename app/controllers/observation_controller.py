@@ -9,7 +9,7 @@ from app.domain import ObservationCriteria, Sex
 from app.services.observation_service import ObservationService
 
 
-router = APIRouter()
+router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory="app/templates")
 
 

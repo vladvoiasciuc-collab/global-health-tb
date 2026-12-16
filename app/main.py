@@ -1,16 +1,30 @@
+"""Application entry point: ``uvicorn app.main:app``.
+
+Layers:
+- data access: ``app.repositories`` (SQLAlchemy queries)
+- service: ``app.services`` (business rules)
+- presentation: ``app.controllers``
+  - server-side rendering: routes + ``app/templates`` (Jinja2)
+  - REST API: ``app.controllers.api`` (JSON under ``/api``)
+"""
+
 from fastapi import FastAPI
 
 from app.controllers import observation_controller
+from app.controllers.api import API_DOCS_URL, reference_data_api
 
 
 def create_app() -> FastAPI:
+    # The OpenAPI schema and its docs page describe only the JSON API;
+    # the HTML routes are left out of it (include_in_schema=False).
     app = FastAPI(
         title="Global Health Data Platform",
-        openapi_url=None,
-        docs_url=None,
+        openapi_url="/api/openapi.json",
+        docs_url=API_DOCS_URL,
         redoc_url=None,
     )
     app.include_router(observation_controller.router)
+    app.include_router(reference_data_api.router)
     return app
 
 
