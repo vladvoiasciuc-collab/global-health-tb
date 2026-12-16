@@ -6,18 +6,201 @@ running application (`uvicorn app.main:app --reload`) on a local PostgreSQL 17 d
 with the repository's ETL scripts (`etl.import_worldbank`, `etl.import_who`): 217 countries,
 5 indicators, 22,747 observations (all `BTSX`, both sexes).
 
-> **Note.** The lab PDF lists Task 4.1, Task 4.2 and Task 4.4 among the deliverables, but the
-> wording of those tasks is not in the PDF we have. The parts marked **TODO** below are where
-> Vlad's answers go once the task statements are known. Nothing in them was made up.
+> **Note.** The statements of Task 4.1, Task 4.2 and Task 4.4 are not in the lab PDF; only the
+> deliverables list mentions them ("the requests, answers and explanations from Task 4.1, the
+> screenshots and the comparison from Task 4.2 … and the explanation from Task 4.4"). The three
+> sections below follow that description and the lab objectives in section 4.1 of the PDF. If the
+> real statements turn out to ask for something else, these sections have to be adjusted.
 
 ---
 
 ## Task 4.1 – Requests, answers and explanations
 
-> **TODO (Task 4.1):** add the task statement and Vlad's explanations here.
-> The requests and answers that are already captured are in
-> [REST API: real requests and answers](#rest-api-real-requests-and-answers) below and can be
-> reused.
+The requests below were sent again with `curl` on 2026-12-16 to the application running with
+`uvicorn` on the local PostgreSQL database (217 countries, 5 indicators, 22,747 observations).
+The status codes and JSON bodies are the real answers. More examples are in
+[REST API: real requests and answers](#rest-api-real-requests-and-answers).
+
+### Resources and URIs
+
+The API exposes four resources. The lookup lists are collections; the averages are a
+sub-resource of one indicator, identified by its code in the path:
+
+| URI | Resource |
+|---|---|
+| `/api/regions` | the list of World Bank regions |
+| `/api/countries` | the list of countries, optionally restricted to one region |
+| `/api/indicators` | the list of indicators |
+| `/api/indicators/{indicator_code}/period-averages` | the averages per period of one indicator |
+
+All four are read with `GET`; the API does not change any data. The indicator is part of the
+path because it identifies *what* is asked for. The countries, the years and the period length
+only narrow the answer, so they are query parameters. The description of the API (OpenAPI 3.1)
+is at `/api/openapi.json`, and `/api/docs` shows it as Swagger UI.
+
+### GET /api/regions → 200
+
+```text
+curl -s "http://127.0.0.1:8000/api/regions"
+```
+
+```json
+["East Asia & Pacific","Europe & Central Asia","Latin America & Caribbean ","Middle East, North Africa, Afghanistan & Pakistan","North America","South Asia","Sub-Saharan Africa "]
+```
+
+The answer is a plain JSON array of strings, because the page only needs the region names for
+its drop-down. Two names end with a space, which comes from the World Bank data (see
+[Known issues](#known-issues)).
+
+### GET /api/countries and GET /api/countries?region=… → 200
+
+```text
+curl -s "http://127.0.0.1:8000/api/countries"
+curl -s "http://127.0.0.1:8000/api/countries?region=Europe%20%26%20Central%20Asia"
+```
+
+Without `region` the answer has all 217 countries; with `region=Europe & Central Asia` it has
+58. Both are sorted by name. Shortened:
+
+```json
+[{"iso3":"ALB","name":"Albania"},{"iso3":"AND","name":"Andorra"},{"iso3":"ARM","name":"Armenia"},
+ {"iso3":"AUT","name":"Austria"}, ...
+ {"iso3":"GBR","name":"United Kingdom"},{"iso3":"UZB","name":"Uzbekistan"}]
+```
+
+`region` is an optional query parameter. Its value contains spaces and `&`, so it has to be
+percent-encoded (`%20`, `%26`); `api-client.js` builds it with `URLSearchParams`. A region that
+does not exist (`?region=Atlantis`) is not an error: the answer is 200 with an empty list `[]`,
+because the list of countries of that region is simply empty.
+
+### GET /api/indicators → 200
+
+```json
+[{"code":"SH.XPD.CHEX.GD.ZS","name":"Current health expenditure (% of GDP)"},{"code":"NY.GDP.PCAP.CD","name":"GDP per capita (current US$)"},{"code":"SH.DYN.AIDS.ZS","name":"Prevalence of HIV (% of population ages 15-49)"},{"code":"MDG_0000000020","name":"TB incidence (per 100 000 population)"},{"code":"SH.TBS.CURE.ZS","name":"Tuberculosis treatment success rate"}]
+```
+
+Each country or indicator is an object with its identifier (`iso3` or `code`) and its display
+name. The identifier is what the page sends back to the API; the name is what the user sees.
+
+### GET /api/indicators/MDG_0000000020/period-averages?country=ROU&country=FRA → 200
+
+```text
+curl -s "http://127.0.0.1:8000/api/indicators/MDG_0000000020/period-averages?country=ROU&country=FRA"
+```
+
+```json
+{
+  "indicator": {"code": "MDG_0000000020", "name": "TB incidence (per 100 000 population)", "unit": "per 100 000"},
+  "periods": [{"start": 2000, "end": 2004, "label": "2000–2004"},
+              {"start": 2005, "end": 2009, "label": "2005–2009"},
+              {"start": 2010, "end": 2014, "label": "2010–2014"},
+              {"start": 2015, "end": 2019, "label": "2015–2019"},
+              {"start": 2020, "end": 2023, "label": "2020–2023"}],
+  "series": [
+    {"country_iso3": "FRA", "country_name": "France",  "averages": [11.4, 9.98, 8.88, 8.78, 7.7]},
+    {"country_iso3": "ROU", "country_name": "Romania", "averages": [205.2, 162.2, 113.2, 83.6, 67.25]}
+  ]
+}
+```
+
+- **Path parameter.** `MDG_0000000020` (TB incidence) is the `{indicator_code}` in the path.
+- **Repeated query parameter.** `country` is given once per country. This is how a list is sent
+  in a query string; FastAPI collects the values into a list. The page does the same with
+  `params.append("country", iso3)`.
+- **Defaults.** `first_year`, `last_year` and `period_years` were left out, so the defaults
+  `2000`, `2023` and `5` are used: five periods, the last one shorter (2020–2023).
+- **Shape.** `periods` is listed once, and each series has one value per period in the same
+  order, so the page can use the labels as table columns and as the x axis of the chart. The
+  series are sorted by country name (France before Romania), not in the order of the request.
+- **Numbers.** The averages are JSON numbers (`11.4`), not strings.
+
+### Repeated country, no country, unknown country
+
+```text
+curl -s "http://127.0.0.1:8000/api/indicators/MDG_0000000020/period-averages?country=ROU&country=ROU&country=FRA"
+curl -s "http://127.0.0.1:8000/api/indicators/MDG_0000000020/period-averages"
+curl -s "http://127.0.0.1:8000/api/indicators/MDG_0000000020/period-averages?country=ZZZ"
+```
+
+All three answer 200. `country=ROU` given twice gives exactly the same body as the request
+above: a repeated country is kept once. With no `country` at all, or with a country code that
+does not exist (`ZZZ`), the answer has the indicator and the five default periods, but
+`"series": []`.
+
+### Other parameters: period length and years → 200
+
+```text
+curl -s "http://127.0.0.1:8000/api/indicators/MDG_0000000020/period-averages?country=ROU&country=MDA&first_year=2015&last_year=2023&period_years=3"
+```
+
+```json
+{
+  "indicator": {"code": "MDG_0000000020", "name": "TB incidence (per 100 000 population)", "unit": "per 100 000"},
+  "periods": [{"start": 2015, "end": 2017, "label": "2015–2017"},
+              {"start": 2018, "end": 2020, "label": "2018–2020"},
+              {"start": 2021, "end": 2023, "label": "2021–2023"}],
+  "series": [
+    {"country_iso3": "MDA", "country_name": "Moldova", "averages": [109.33, 91.33, 75.33]},
+    {"country_iso3": "ROU", "country_name": "Romania", "averages": [88.33, 75.0, 65.67]}
+  ]
+}
+```
+
+### Missing data → null
+
+For the tuberculosis treatment success rate some countries have no value in some periods:
+
+```text
+curl -s "http://127.0.0.1:8000/api/indicators/SH.TBS.CURE.ZS/period-averages?country=FRA&country=POL&country=UKR&first_year=2000&last_year=2023&period_years=5"
+```
+
+```json
+"series": [
+  {"country_iso3": "FRA", "country_name": "France",  "averages": [null, null, null, 25.25, 32.75]},
+  {"country_iso3": "POL", "country_name": "Poland",  "averages": [71.6, 75.2, 61.2, 53.5, null]},
+  {"country_iso3": "UKR", "country_name": "Ukraine", "averages": [null, 68, 70, 76.6, 76.5]}
+]
+```
+
+A missing average is `null`, not `0`, so the client can tell "no data" from a real zero. The
+table shows "—" and the chart leaves a gap.
+
+### Status codes
+
+| Request | Status | Body |
+|---|---|---|
+| `/api/indicators/NOPE/period-averages?country=ROU` | **404** Not Found | `{"detail":"unknown indicator 'NOPE'"}` |
+| `...MDG_0000000020/period-averages?country=ROU&first_year=2010&last_year=2009` | **422** Unprocessable Content | `{"detail":"first_year 2010 is after last_year 2009"}` |
+| `...MDG_0000000020/period-averages?country=C00&…&country=C20` (21 countries) | **422** | `{"detail":"at most 20 countries, got 21"}` |
+| `...MDG_0000000020/period-averages?country=ROU&period_years=0` | **422** | `{"detail":[{"type":"greater_than_equal","loc":["query","period_years"],"msg":"Input should be greater than or equal to 1","input":"0","ctx":{"ge":1}}]}` |
+| `...MDG_0000000020/period-averages?first_year=abc` | **422** | `{"detail":[{"type":"int_parsing","loc":["query","first_year"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}` |
+
+- **200 OK**: the request was understood and answered.
+- **404 Not Found**: the URI names an indicator that does not exist. The service raises
+  `UnknownIndicatorError`, and the REST controller turns it into 404.
+- **422 Unprocessable Content**: the request is well formed but cannot be processed. There are
+  two kinds. The rules of the service (`first_year` after `last_year`, more than 20 countries)
+  raise `InvalidQueryError`, which the controller turns into 422 with `detail` as a string. The
+  type and range checks of FastAPI (`period_years` at least 1, integers) reject the request
+  before the service is called, and their `detail` is a list of error objects.
+
+### Data transfer objects (DTOs)
+
+The JSON answers are defined by Pydantic models in `app/controllers/api/schemas.py`:
+`CountryResponse`, `IndicatorResponse`, `IndicatorDetailResponse`, `PeriodResponse`,
+`CountrySeriesResponse` and `PeriodAveragesResponse`. Each one is built from the domain or
+service type with `from_domain()` or `from_option()`. They are separate from the domain types
+(`IndicatorInfo`, `PeriodAverage`, `PeriodAverageReport`) and from the SQLAlchemy models for
+three reasons:
+
+1. **Contract.** The JSON is what other programs rely on. If a domain field or a database
+   column is renamed, the DTO keeps the old JSON name, and only `from_domain()` changes.
+2. **Numbers.** The service computes the averages as `Decimal`. Pydantic would serialize a
+   `Decimal` as a string (`"11.4"`), but the chart needs numbers, so the DTO converts them to
+   `float` (`_to_number()`), and `null` stays `null`.
+3. **Only the needed fields.** The DTOs expose only what a client needs, for example `iso3`
+   and `name` for a country, not the region, the database id or the observations. The database
+   models never leave the repository layer.
 
 ## Task 4.2 – Screenshots and comparison
 
