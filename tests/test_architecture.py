@@ -5,22 +5,29 @@ The production layout is flat files and packages under app/:
     domain.py              – value objects, no I/O
     repositories/          – SQLAlchemy / models only
     services/              – business rules, no HTTP
-    controllers/           – HTTP / HTML, no SQL
+    controllers/           – HTTP / HTML, no SQL (incl. controllers/api/, the REST API)
     dependencies.py        – composition root (may wire any layer)
     main.py                – application entry point
 
 The rules below are checked by parsing imports with ast, so a forbidden
 dependency cannot hide behind a late (function-level) import.
+
+Lab 4 adds the browser code in app/static/js/, organised in layers too:
+api-client.js (data access, the only fetch), period-averages-model.js (no DOM,
+no fetch), period-averages-view.js (DOM only, never innerHTML) and
+period-averages-page.js (controller). Those rules are checked on the source text.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "app"
+JS_ROOT = APP_ROOT / "static" / "js"
 
 
 def _python_files(*relative: str) -> list[Path]:
@@ -30,7 +37,8 @@ def _python_files(*relative: str) -> list[Path]:
         if path.is_file():
             paths.append(path)
         elif path.is_dir():
-            paths.extend(sorted(path.glob("*.py")))
+            # Recursive, so sub-packages such as controllers/api/ are covered too.
+            paths.extend(sorted(path.rglob("*.py")))
         else:
             raise FileNotFoundError(f"missing layer path: {path}")
     return paths
@@ -153,9 +161,85 @@ def test_current_layer_imports_match_the_expected_layout():
         "services/observation_service.py",
         "controllers/observation_controller.py",
         "controllers/form_fields.py",
+        "controllers/templating.py",
+        "controllers/period_average_page_controller.py",
+        "controllers/api/__init__.py",
+        "controllers/api/schemas.py",
+        "controllers/api/reference_data_api.py",
+        "controllers/api/period_average_api.py",
+        "repositories/period_average_repository.py",
+        "services/period_average_service.py",
+        "static/js/api-client.js",
+        "static/js/period-averages-model.js",
+        "static/js/period-averages-view.js",
+        "static/js/period-averages-page.js",
+        "templates/base.html",
+        "templates/period_averages.html",
         "dependencies.py",
         "main.py",
     ],
 )
 def test_layered_modules_are_present(relpath: str):
     assert (APP_ROOT / relpath).is_file()
+
+
+def test_rest_controllers_are_checked_by_the_controller_rule():
+    checked = {path.relative_to(APP_ROOT).as_posix() for path in _python_files("controllers")}
+    assert "controllers/api/period_average_api.py" in checked
+    assert "controllers/api/reference_data_api.py" in checked
+    assert "controllers/api/schemas.py" in checked
+
+
+def test_composition_root_wires_the_period_average_layers():
+    composition_root = imported_modules(APP_ROOT / "dependencies.py")
+    assert "app.repositories.period_average_repository" in composition_root
+    assert "app.services.period_average_service" in composition_root
+
+    service_imports = imported_modules(APP_ROOT / "services" / "period_average_service.py")
+    assert "app.repositories.period_average_repository" in service_imports
+
+
+def test_page_shell_controller_needs_no_service_instance_or_database():
+    imports = imported_modules(APP_ROOT / "controllers" / "period_average_page_controller.py")
+    assert "app.dependencies" not in imports
+    assert not any(name.startswith("app.repositories") for name in imports)
+
+
+# --- browser code (app/static/js) -----------------------------------------------
+
+
+def _js(name: str) -> str:
+    return (JS_ROOT / name).read_text(encoding="utf-8")
+
+
+def _js_imports(name: str) -> set[str]:
+    return set(re.findall(r'from\s+"(\./[^"]+)"', _js(name)))
+
+
+def test_only_the_api_client_talks_to_the_network():
+    for path in sorted(JS_ROOT.glob("*.js")):
+        source = path.read_text(encoding="utf-8")
+        calls_network = "fetch(" in source or "XMLHttpRequest" in source
+        assert calls_network == (path.name == "api-client.js"), path.name
+
+
+def test_js_model_has_no_dom_and_imports_nothing():
+    source = _js("period-averages-model.js")
+    assert "document." not in source
+    assert "window." not in source
+    assert _js_imports("period-averages-model.js") == set()
+
+
+def test_js_view_never_writes_html_and_imports_nothing():
+    source = _js("period-averages-view.js")
+    assert ".innerHTML" not in source
+    assert "insertAdjacentHTML" not in source
+    assert _js_imports("period-averages-view.js") == set()
+
+
+def test_js_page_controller_connects_the_other_modules():
+    assert _js_imports("period-averages-page.js") == {
+        "./api-client.js",
+        "./period-averages-model.js",
+        "./period-averages-view.js",
+    }
