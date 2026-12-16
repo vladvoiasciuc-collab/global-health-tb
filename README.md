@@ -108,3 +108,27 @@ The database tests use a temporary schema in the PostgreSQL database from `TEST_
 or `DATABASE_URL`, and are skipped when it is not reachable. Results, example requests and
 screenshots: [docs/lab4_results.md](docs/lab4_results.md). AI prompts:
 [docs/prompts/lab4.md](docs/prompts/lab4.md).
+
+
+## Lab 5 – Data analysis and classification
+
+Two new pages, rendered in the browser from the REST API (new packages in `requirements.txt`:
+scipy, statsmodels, plotly, scikit-learn):
+
+- `/analysis` – **trend over time**: an OLS line per country (statsmodels) of TB incidence, with the
+  slope per year, its 95% confidence interval, p-value and R², a Plotly figure built on the server,
+  and a plain-language explanation of each number; the fit can be stopped at 2019 to compare with
+  the COVID-19 years
+- `/classification` – **did TB incidence fall by at least 30% between 2000–2004 and 2015–2019?**
+  From start-period treatment success, HIV prevalence, health expenditure and log10 GDP per capita:
+  baseline, KNN and SVM, inputs built from the parameter descriptions, hold-out or leave-one-out,
+  confusion matrix and metrics, and a comparison of the runs of the visit
+
+| Request | Answer |
+|---|---|
+| `GET /api/analysis/trends?indicator=MDG_0000000020&country=ROU&country=FRA&first_year=2000&last_year=2023` | slope, 95% CI, p-value and R² per country, skipped countries (< 3 years), Plotly figure; 404 unknown indicator, 422 invalid query |
+| `GET /api/ml/algorithms` | the algorithms with the description of their parameters |
+| `POST /api/ml/classification/evaluations` | confusion matrix, metrics and predictions of one evaluation; 404 unknown algorithm, 422 invalid settings |
+
+Plan, screenshots and interpretation: [docs/lab5_results.md](docs/lab5_results.md). AI prompts:
+[docs/prompts/lab5.md](docs/prompts/lab5.md).
