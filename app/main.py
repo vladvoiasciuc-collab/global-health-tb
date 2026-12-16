@@ -11,7 +11,7 @@ Layers:
 from fastapi import FastAPI
 
 from app.controllers import observation_controller
-from app.controllers.api import API_DOCS_URL, reference_data_api
+from app.controllers.api import API_DOCS_URL, period_average_api, reference_data_api
 
 
 def create_app() -> FastAPI:
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(observation_controller.router)
     app.include_router(reference_data_api.router)
+    app.include_router(period_average_api.router)
     return app
 
 
