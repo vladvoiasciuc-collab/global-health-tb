@@ -204,17 +204,59 @@ three reasons:
 
 ## Task 4.2 – Screenshots and comparison
 
-> **TODO (Task 4.2):** add the task statement, Vlad's own screenshots (for example the
-> developer tools Network tab with the `fetch` requests, F12 → Network → Fetch/XHR) saved
-> under `docs/img/`, and his comparison.
->
-> Placeholders for the images:
->
-> - `docs/img/lab4_task42_network.png` – TODO: DevTools Network tab while changing a filter
-> - `docs/img/lab4_task42_response.png` – TODO: DevTools preview of one JSON response
->
-> Screenshots the assistant already took with headless Chrome, and the CSR vs SSR comparison
-> from the lab, are in the sections below.
+Section 4.9 of the PDF says that the JavaScript is checked by hand in the browser (Task 4.2).
+The screenshots below were taken on 2026-12-16 with Google Chrome 157 and its real DevTools,
+opened in a separate window, while `/period-averages` was loaded from the local application.
+
+### The Network tab while the page loads and after changing a filter
+
+![DevTools Network tab after loading /period-averages and after changing a filter](img/lab4_task42_network.png)
+
+- **(a) After loading `/period-averages`.** The first request is the document
+  `period-averages` (type `document`). Then come the scripts: `chart.umd.min.js` from the CDN
+  and the four modules `period-averages-page.js`, `api-client.js`, `period-averages-model.js`
+  and `period-averages-view.js` (type `script`). The initiator column shows that the page loads
+  `period-averages-page.js`, which imports the other modules. After that the page makes four
+  requests of type `fetch`, all started by `api-client.js`: `/api/indicators`, `/api/regions`,
+  `/api/countries?region=Europe+%26+Central+Asia` and the averages
+  `/api/indicators/MDG_0000000020/period-averages?first_year=2000&last_year=2023&period_years=5&country=ROU&country=MDA&country=UKR&country=POL&country=FRA`.
+  All 10 requests answer 200. The scripts show "(memory cache)" in the Size column because the
+  page had been opened once before in the same browser.
+- **(b) After changing Period length to 10 years and ticking Bulgaria.** Two new requests
+  appear at the end, both `fetch` from `api-client.js`:
+  `...period-averages?first_year=2000&last_year=2023&period_years=10&country=ROU&country=MDA&country=UKR&country=POL&country=FRA`
+  and the same with `&country=BGR` added. The log now has 12 requests. The document and the
+  scripts are not requested again.
+
+The names in the list are shortened by DevTools; the full URLs are in the table
+[Requests made by the page](#requests-made-by-the-page-developer-tools-view).
+
+### One JSON response in DevTools
+
+![DevTools Response tab of the last period-averages request](img/lab4_task42_response.png)
+
+The Response tab of the last request (10-year periods, six countries). It shows the JSON that
+the API returned: the indicator `MDG_0000000020` "TB incidence (per 100 000 population)", the
+three periods `2000–2009`, `2010–2019` and `2020–2023`, and the series of Bulgaria, France,
+Moldova and Poland (Romania and Ukraine follow below). The averages are numbers, as explained
+in Task 4.1.
+
+### Comparison: client-side rendering and server-side rendering
+
+The full comparison is in the table
+[Client-side rendering compared with the server-side rendering of lab 3](#client-side-rendering-compared-with-the-server-side-rendering-of-lab-3).
+In short:
+
+- On the **Observations** page (lab 3, server-side rendering) every change of a filter is a new
+  request, and the server answers with a complete HTML page built by Jinja2. The Network tab
+  would show a new `document` request for every change.
+- On the **Averages per period** page (lab 4, client-side rendering) the server sends the HTML
+  shell and the scripts only once. The Network tab confirms this: after the first load, the only
+  new requests are `fetch` requests for JSON, and the page updates the table and the chart
+  without reloading. The answers are much smaller (under 1 KB of JSON instead of about 30 KB of
+  HTML), and the same API can be used by other clients, such as `curl` or a notebook.
+- The price is that the page needs JavaScript (without it, only the empty shell is shown), and
+  that the code is written in two languages with the API as the contract between them.
 
 ## Task 4.4 – Explanation
 
