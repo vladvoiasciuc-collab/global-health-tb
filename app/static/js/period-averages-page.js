@@ -1,22 +1,36 @@
-// Page controller (client): fills the filters from the API and reacts to
-// them, connecting the data access, model and view modules.
+// Page controller (client): reacts to the filters, asks the API for data,
+// lets the model shape it and the view draw it.
 
-import { fetchCountries, fetchIndicators, fetchRegions } from "./api-client.js";
 import {
+  fetchCountries,
+  fetchIndicators,
+  fetchPeriodAverages,
+  fetchRegions,
+} from "./api-client.js";
+import {
+  ColorSlots,
   DEFAULT_PERIOD_YEARS,
   DEFAULT_REGION,
+  FIRST_YEAR,
+  LAST_YEAR,
   PERIOD_CHOICES,
   canSelectMore,
+  countriesWithoutData,
   defaultIndicator,
   defaultSelection,
+  toChart,
+  toTable,
 } from "./period-averages-model.js";
 import { PeriodAveragesView } from "./period-averages-view.js";
 
 class PeriodAveragesPage {
   constructor(view) {
     this.view = view;
+    this.colorSlots = new ColorSlots(view.seriesColorCount);
     this.countries = [];
     this.selectedIso3s = [];
+    this.report = null;
+    this.pendingRequest = null;
   }
 
   async start() {
@@ -30,11 +44,13 @@ class PeriodAveragesPage {
     this.selectedIso3s = defaultSelection(this.countries);
     this.renderCountries();
     this.listen();
-    this.showSelection();
+    await this.refresh();
   }
 
   listen() {
     const { view } = this;
+    view.indicatorSelect.addEventListener("change", () => this.refresh());
+    view.periodSelect.addEventListener("change", () => this.refresh());
     view.regionSelect.addEventListener("change", () => this.changeRegion());
     view.countryList.addEventListener("change", (event) => this.toggleCountry(event.target));
   }
@@ -45,26 +61,66 @@ class PeriodAveragesPage {
     const inRegion = new Set(this.countries.map((country) => country.iso3));
     this.selectedIso3s = this.selectedIso3s.filter((iso3) => inRegion.has(iso3));
     this.renderCountries();
+    await this.refresh();
   }
 
-  toggleCountry(checkbox) {
+  async toggleCountry(checkbox) {
     this.selectedIso3s = checkbox.checked
       ? [...this.selectedIso3s, checkbox.value]
       : this.selectedIso3s.filter((iso3) => iso3 !== checkbox.value);
     this.renderCountries();
+    await this.refresh();
   }
 
   renderCountries() {
     this.view.renderCountries(this.countries, this.selectedIso3s, canSelectMore(this.selectedIso3s));
-    this.showSelection();
   }
 
-  showSelection() {
-    // The table and the chart of the averages come in the next step.
-    const count = this.selectedIso3s.length;
-    this.view.showStatus(
-      count === 0 ? "Choose at least one country." : `${count} selected: ${this.selectedIso3s.join(", ")}.`,
-    );
+  async refresh() {
+    // Only the answer to the latest filters may be drawn.
+    this.pendingRequest?.abort();
+    if (this.selectedIso3s.length === 0) {
+      this.report = null;
+      this.view.clearResults();
+      this.view.showStatus("Choose at least one country.");
+      return;
+    }
+
+    const request = new AbortController();
+    this.pendingRequest = request;
+    this.view.showStatus("Loading…");
+    try {
+      this.report = await fetchPeriodAverages(this.currentQuery(), request.signal);
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        this.report = null;
+        this.view.clearResults();
+        this.view.showStatus(`Could not load the data: ${error.message}`, { isError: true });
+      }
+      return;
+    }
+    this.colorSlots.update(this.selectedIso3s);
+    this.renderReport();
+  }
+
+  currentQuery() {
+    return {
+      indicatorCode: this.view.indicatorSelect.value,
+      countryIso3s: this.selectedIso3s,
+      firstYear: FIRST_YEAR,
+      lastYear: LAST_YEAR,
+      periodYears: Number(this.view.periodSelect.value),
+    };
+  }
+
+  renderReport() {
+    if (this.report === null) {
+      return;
+    }
+    this.view.renderTable(toTable(this.report));
+    this.view.renderChart(toChart(this.report, this.colorSlots));
+    const missing = countriesWithoutData(this.report, this.selectedIso3s, this.countries);
+    this.view.showStatus(missing.length ? `No data for: ${missing.join(", ")}.` : "");
   }
 }
 

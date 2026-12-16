@@ -1,5 +1,5 @@
-// Business logic (client): the page's defaults and selection rules.
-// No DOM, no fetch.
+// Business logic (client): the page's defaults and selection rules, and the
+// shaping of an API report into table rows and chart series. No DOM, no fetch.
 
 // TB incidence for five countries of Europe & Central Asia, in 5-year periods.
 export const DEFAULT_INDICATOR = "MDG_0000000020";
@@ -29,4 +29,83 @@ export function defaultSelection(countries) {
 
 export function canSelectMore(selectedIso3s) {
   return selectedIso3s.length < MAX_SELECTED_COUNTRIES;
+}
+
+/**
+ * Gives each selected country one of ``slotCount`` color slots and keeps it
+ * while the country stays selected, so ticking another country never
+ * repaints the lines already on the chart.
+ */
+export class ColorSlots {
+  constructor(slotCount) {
+    this.slotCount = slotCount;
+    this.slotByIso3 = new Map();
+  }
+
+  /** Frees the slots of unselected countries and assigns the new ones. */
+  update(selectedIso3s) {
+    const selected = new Set(selectedIso3s);
+    for (const iso3 of [...this.slotByIso3.keys()]) {
+      if (!selected.has(iso3)) {
+        this.slotByIso3.delete(iso3);
+      }
+    }
+    for (const iso3 of selectedIso3s) {
+      if (!this.slotByIso3.has(iso3)) {
+        this.slotByIso3.set(iso3, this.firstFreeSlot());
+      }
+    }
+  }
+
+  slotOf(iso3) {
+    return this.slotByIso3.get(iso3);
+  }
+
+  firstFreeSlot() {
+    const used = new Set(this.slotByIso3.values());
+    for (let slot = 0; slot < this.slotCount; slot += 1) {
+      if (!used.has(slot)) {
+        return slot;
+      }
+    }
+    throw new Error(`more than ${this.slotCount} countries selected`);
+  }
+}
+
+export function axisTitle(indicator) {
+  // Some indicator names already contain their unit ("... (per 100 000 population)").
+  const showUnit = indicator.unit && !indicator.name.includes(indicator.unit);
+  return showUnit ? `${indicator.name} (${indicator.unit})` : indicator.name;
+}
+
+/** Table: one row per country, one cell per period (null where no data). */
+export function toTable(report) {
+  return {
+    columns: report.periods.map((period) => period.label),
+    rows: report.series.map((series) => ({
+      label: `${series.country_name} (${series.country_iso3})`,
+      cells: series.averages,
+    })),
+  };
+}
+
+/** Chart: the period labels on the x axis, one line per country. */
+export function toChart(report, colorSlots) {
+  return {
+    labels: report.periods.map((period) => period.label),
+    yTitle: axisTitle(report.indicator),
+    lines: report.series.map((series) => ({
+      label: series.country_name,
+      values: series.averages,
+      colorSlot: colorSlots.slotOf(series.country_iso3),
+    })),
+  };
+}
+
+/** Countries that were asked for but have no data for the indicator. */
+export function countriesWithoutData(report, selectedIso3s, countries) {
+  const withData = new Set(report.series.map((series) => series.country_iso3));
+  return countries
+    .filter((country) => selectedIso3s.includes(country.iso3) && !withData.has(country.iso3))
+    .map((country) => country.name);
 }
