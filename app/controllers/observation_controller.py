@@ -2,15 +2,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
+from app.controllers.templating import templates
 from app.dependencies import get_observation_service
 from app.domain import ObservationCriteria, Sex
 from app.services.observation_service import ObservationService
 
 
 router = APIRouter(include_in_schema=False)
-templates = Jinja2Templates(directory="app/templates")
 
 
 def observation_criteria(

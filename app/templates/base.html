@@ -2,18 +2,146 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Global Health Data Platform{% endblock %}</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <style>
-        body { padding: 1rem; }
-        table { font-size: 0.9rem; }
-        .filters { margin-bottom: 1.5rem; }
-        .actions { margin-top: 1rem; }
+        /* Shared look of both pages: plain orange + gray, no CSS framework. */
+        body {
+            font-family: Verdana, Geneva, Tahoma, sans-serif;
+            background: #f0f0f0;
+            margin: 0;
+            padding: 0 20px 20px 20px;
+            color: #333;
+        }
+        .topbar, .container { box-sizing: border-box; }
+        .topbar {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #555;
+            border: 1px solid #444;
+            border-top: 0;
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+        .topbar .brand {
+            color: white;
+            font-weight: bold;
+            padding: 8px 12px;
+        }
+        .topbar nav ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+        }
+        .topbar nav a {
+            display: block;
+            color: white;
+            text-decoration: none;
+            padding: 8px 14px;
+            border-left: 1px solid #444;
+        }
+        .topbar nav a:hover { background: #666; }
+        .topbar nav a.active { background: #e67e22; }
+        .container {
+            max-width: 1200px;
+            margin: 20px auto 0 auto;
+            background: white;
+            border: 1px solid #ccc;
+            padding: 20px;
+        }
+        h1 {
+            margin: 0 0 20px 0;
+            color: #e67e22;
+            font-size: 22px;
+            border-bottom: 2px solid #e67e22;
+            padding-bottom: 8px;
+        }
+        a { color: #e67e22; }
+        form, .controls {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+        .filters label {
+            display: flex;
+            flex-direction: column;
+            font-size: 12px;
+            font-weight: bold;
+            color: #555;
+        }
+        select, input[type="number"] {
+            margin-top: 4px;
+            padding: 4px 6px;
+            border: 1px solid #999;
+            font-size: 13px;
+            width: 160px;
+        }
+        button {
+            background: #e67e22;
+            color: white;
+            border: 1px solid #d35400;
+            padding: 6px 16px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        button:hover { background: #d35400; }
+        .info {
+            margin: 10px 0;
+            font-size: 13px;
+            color: #555;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        th {
+            background: #555;
+            color: white;
+            text-align: left;
+            padding: 8px;
+            border: 1px solid #444;
+        }
+        td {
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+        }
+        tr:nth-child(even) { background: #f9f9f9; }
+        .pagination {
+            margin-top: 15px;
+            font-size: 13px;
+        }
+        .pagination a {
+            color: #e67e22;
+            text-decoration: none;
+            margin: 0 8px;
+        }
+        .pagination a:hover { text-decoration: underline; }
     </style>
+    {% block head %}{% endblock %}
 </head>
 <body>
-    <main class="container">
-        {% block content %}{% endblock %}
-    </main>
+<header class="topbar">
+    <span class="brand">Global Health Data Platform · TB Burden</span>
+    <nav>
+        <ul>
+            <li><a href="/"{% if request.url.path == "/" %} class="active"{% endif %}>Observations</a></li>
+            <li><a href="/period-averages"{% if request.url.path == "/period-averages" %} class="active"{% endif %}>Averages per period</a></li>
+        </ul>
+    </nav>
+</header>
+<div class="container">
+    {% block content %}{% endblock %}
+</div>
 </body>
 </html>
