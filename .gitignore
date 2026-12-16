@@ -19,3 +19,8 @@ data/raw/
 # OS
 .DS_Store
 Thumbs.db
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
