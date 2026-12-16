@@ -77,3 +77,34 @@ etl/
   import_worldbank.py
   import_who.py
 ```
+
+
+## Lab 4 – REST API and client-side rendering
+
+Two pages share the same services and repositories:
+
+- `/` – **Observations**, rendered on the server with Jinja2 (lab 3)
+- `/period-averages` – **Averages per period**, rendered in the browser: JavaScript in
+  `app/static/js/` asks the REST API for JSON and draws a table and a Chart.js line chart
+
+REST API (JSON, read-only), documented at `/api/docs` (OpenAPI at `/api/openapi.json`):
+
+| Request | Answer |
+|---|---|
+| `GET /api/regions` | region names |
+| `GET /api/countries?region=…` | countries (iso3, name), all or of one region |
+| `GET /api/indicators` | indicators (code, name) |
+| `GET /api/indicators/{code}/period-averages?country=ROU&country=FRA&first_year=2000&last_year=2023&period_years=5` | average per country and period (both sexes, 2 decimals, `null` where there is no data); 404 for an unknown indicator, 422 for an invalid query |
+
+Run it:
+
+```bash
+uvicorn app.main:app --reload
+# http://127.0.0.1:8000/period-averages  and  http://127.0.0.1:8000/api/docs
+python -m pytest
+```
+
+The database tests use a temporary schema in the PostgreSQL database from `TEST_DATABASE_URL`
+or `DATABASE_URL`, and are skipped when it is not reachable. Results, example requests and
+screenshots: [docs/lab4_results.md](docs/lab4_results.md). AI prompts:
+[docs/prompts/lab4.md](docs/prompts/lab4.md).
