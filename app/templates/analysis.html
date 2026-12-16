@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Analysis · Global Health Data Platform{% endblock %}
+
+{% block head %}
+<style>
+    #analysis .intro { font-size: 13px; color: #555; margin: 0 0 15px 0; }
+    #analysis h2 {
+        font-size: 16px;
+        color: #555;
+        margin: 0 0 10px 0;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 4px;
+    }
+    #analysis h3 { font-size: 14px; color: #e67e22; margin: 20px 0 8px 0; }
+    #analysis #trend-indicator { width: 320px; }
+    #analysis #trend-region { width: 240px; }
+    #analysis input[type="number"] { width: 90px; }
+    #analysis .countries-label {
+        display: block;
+        font-size: 12px;
+        font-weight: bold;
+        color: #555;
+        margin-bottom: 4px;
+    }
+    #analysis details.dropdown {
+        width: 340px;
+        border: 1px solid #999;
+        background: white;
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+    #analysis details.dropdown summary {
+        padding: 4px 6px;
+        cursor: pointer;
+        background: #eee;
+        border-bottom: 1px solid #ccc;
+    }
+    #analysis #trend-country-list {
+        list-style: none;
+        margin: 0;
+        padding: 4px 6px;
+        max-height: 18rem;
+        overflow-y: auto;
+    }
+    #analysis button.secondary { background: #777; border-color: #555; }
+    #analysis button.secondary:hover { background: #555; }
+    #analysis #trend-status { font-size: 13px; color: #555; min-height: 1.2em; margin: 10px 0; }
+    #analysis #trend-status.error { color: #a93226; font-weight: bold; }
+    #analysis .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #analysis td.reading.clear-decline { color: #1e8449; font-weight: bold; }
+    #analysis td.reading.clear-rise { color: #a93226; font-weight: bold; }
+    #analysis td.reading.no-clear-trend { color: #777; }
+    #analysis .figure-box { border: 1px solid #ddd; margin: 15px 0; min-height: 440px; }
+    #analysis .explain { font-size: 13px; line-height: 1.5; }
+    #analysis .explain dt { font-weight: bold; color: #555; margin-top: 6px; }
+    #analysis .explain dd { margin: 0 0 0 18px; }
+    #analysis #trend-explanations { font-size: 13px; line-height: 1.5; padding-left: 20px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section id="analysis">
+    <h1>Analysis</h1>
+    <p class="intro">
+        Statistics on the stored indicators, computed on the server (statsmodels) and returned by the
+        <a href="{{ api_docs_url }}">REST API</a> together with a Plotly figure; the browser only draws it.
+    </p>
+
+    <section id="trends">
+        <h2>Trend over time: how fast did TB incidence fall in each country?</h2>
+        <p class="intro">
+            For each country, a straight line is fitted through its yearly values by ordinary least
+            squares (OLS): value = intercept + slope × year. The slope is the average change per year.
+            Fit the same countries up to {{ pre_pandemic_last_year }} and up to {{ last_year }} to see
+            whether the COVID-19 years changed the slope.
+        </p>
+
+        <form id="trend-form" class="controls">
+            <div class="filters">
+                <label>Indicator <select id="trend-indicator"></select></label>
+                <label>First year
+                    <input id="trend-first-year" type="number" min="{{ min_year }}" max="{{ max_year }}" step="1" value="{{ first_year }}">
+                </label>
+                <label>Last year
+                    <input id="trend-last-year" type="number" min="{{ min_year }}" max="{{ max_year }}" step="1" value="{{ last_year }}">
+                </label>
+                <label>Show countries of <select id="trend-region"></select></label>
+            </div>
+            <label class="countries-label" for="trend-country-summary">Countries (at most {{ max_countries }})</label>
+            <details class="dropdown">
+                <summary id="trend-country-summary">Choose countries</summary>
+                <ul id="trend-country-list"></ul>
+            </details>
+            <button type="submit">Fit the trends</button>
+            <button type="button" id="trend-pre-covid" class="secondary">Fit up to {{ pre_pandemic_last_year }}</button>
+        </form>
+
+        <p id="trend-status" role="status" aria-live="polite">Loading…</p>
+
+        <div id="trend-result" hidden>
+            <table id="trend-table"></table>
+            <div id="trend-figure" class="figure-box" role="img"
+                 aria-label="Yearly values as points and each country's fitted line dashed; the slopes are in the table above"></div>
+
+            <h3>What the result says</h3>
+            <ul id="trend-explanations"></ul>
+
+            <h3>How to read each number</h3>
+            <dl class="explain">
+                <dt>Years (n)</dt>
+                <dd>How many yearly values the line was fitted on, and the first and last of them.
+                    Missing years are simply left out; fewer than 3 years give no line.</dd>
+                <dt>Slope per year</dt>
+                <dd>The average change of the indicator from one year to the next, in its own unit
+                    (for TB incidence: new cases per 100 000 people per year). −5 means that, on average,
+                    the rate went down by 5 every year.</dd>
+                <dt>95% confidence interval</dt>
+                <dd>The range of slopes that fits these data: with 95% confidence the true average change
+                    lies between the two numbers. If both are below 0, the decline is clear; if the range
+                    includes 0, the data cannot tell a decline from no change.</dd>
+                <dt>p-value</dt>
+                <dd>How likely a slope at least this steep would be if there were no trend at all.
+                    Below 0.05 is the usual threshold for calling the trend clear.</dd>
+                <dt>R²</dt>
+                <dd>How close the points stay to the straight line, from 0 (not at all) to 1 (exactly on it).
+                    A low R² with a clear slope means the direction is clear but the path is bumpy.</dd>
+                <dt>Reading</dt>
+                <dd>"Clear decline" or "clear rise" when the 95% interval does not contain 0,
+                    otherwise "no clear trend".</dd>
+                <dt>Cautions</dt>
+                <dd>The values of one country in successive years are not independent, so the real
+                    uncertainty is larger than the interval shows. A straight line also hides breaks:
+                    compare the fit up to {{ pre_pandemic_last_year }} with the fit up to {{ last_year }}.
+                    TB incidence is itself an estimate modelled by WHO, not a count of every case.</dd>
+            </dl>
+        </div>
+    </section>
+</section>
+
+<script src="{{ plotly_js }}" charset="utf-8"></script>
+<script type="module" src="{{ url_for('static', path='js/analysis-page.js') }}"></script>
+{% endblock %}

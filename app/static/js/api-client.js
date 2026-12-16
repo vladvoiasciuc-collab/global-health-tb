@@ -64,3 +64,20 @@ export function fetchPeriodAverages(query, signal) {
   const code = encodeURIComponent(query.indicatorCode);
   return getJson(`/indicators/${code}/period-averages`, params, signal);
 }
+
+/**
+ * The OLS trend of one indicator per country (lab 5).
+ * @param {{indicatorCode: string, countryIso3s: string[], firstYear: number, lastYear: number}} query
+ * @param {AbortSignal} signal
+ */
+export function fetchTrends(query, signal) {
+  const params = new URLSearchParams({
+    indicator: query.indicatorCode,
+    first_year: String(query.firstYear),
+    last_year: String(query.lastYear),
+  });
+  for (const iso3 of query.countryIso3s) {
+    params.append("country", iso3);
+  }
+  return getJson("/analysis/trends", params, signal);
+}
