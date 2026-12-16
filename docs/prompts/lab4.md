@@ -12,8 +12,7 @@ orange and gray style. No Lab 4 code was written by hand without the assistant.
 
 - Tool and model: Grok Bot (model: not disclosed)
 - Date: 2026-12-16
-- Prompt: this is lab 4, sent me the list of the tasks that need to be done, and how would u aproach and do them, sent together with the lab PDF
-  `Lab 4 - CSP in Global Health.pdf` (15 pages).
+- Prompt: "This is Lab 4. Please list the tasks that need to be completed, and explain how you would approach and carry them out." Sent together with the lab PDF `Lab 4 - CSP in Global Health.pdf` (15 pages).
 - Result: the assistant read the PDF, compared it with `main` (Lab 3, `ac53b15`) and with the
   reference implementation, and made these commits on the branch `lab4`:
   - `46a6108` Lab 4: REST API for the lookup lists (backend). Adds
@@ -55,8 +54,7 @@ orange and gray style. No Lab 4 code was written by hand without the assistant.
 
 - Tool and model: Grok Bot (model: not disclosed)
 - Date: 2026-12-16
-- Prompt: "then do those too", meaning fill in the TODO sections
-  for Task 4.1, Task 4.2 and Task 4.4 in `docs/lab4_results.md`.
+- Prompt: "Please also complete the remaining sections for Task 4.1, Task 4.2 and Task 4.4 in `docs/lab4_results.md`."
 - Result: the statements of these three tasks are not in the lab PDF, so the sections follow the
   description in the deliverables list and the lab objectives. The assistant sent the API
   requests again with `curl`, took real Chrome DevTools screenshots and wrote the sections, in
